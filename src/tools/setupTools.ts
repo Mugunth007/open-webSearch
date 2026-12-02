@@ -14,6 +14,7 @@ import {
 } from '../core/validation/targetValidation.js';
 import { OpenWebSearchRuntime } from '../runtime/runtimeTypes.js';
 import { AppConfig, checkPlaywrightModeConfiguration } from '../config.js';
+import { logger } from '../utils/logger.js';
 export { normalizeEngineName };
 
 // 获取工具名称，优先使用环境变量，否则使用默认值；返回 null 表示禁用
@@ -22,15 +23,15 @@ function getToolName(envVarName: string, defaultName: string): string | null {
     if (configuredName) {
         // Reserved keyword to disable the tool
         if (configuredName === '<disabled>') {
-            console.error(`Tool disabled via environment variable ${envVarName}="${configuredName}"`);
+            logger.info(`Tool disabled via environment variable ${envVarName}="${configuredName}"`);
             return null;
         }
         // Validate tool name to ensure it follows MCP naming conventions
         if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(configuredName)) {
-            console.warn(`Invalid tool name "${configuredName}" from environment variable ${envVarName}. Falling back to default name "${defaultName}".`);
+            logger.warn(`Invalid tool name "${configuredName}" from environment variable ${envVarName}. Falling back to default name "${defaultName}".`);
             return defaultName;
         }
-        console.error(`Using custom tool name "${configuredName}" for ${envVarName}`);
+        logger.info(`Using custom tool name "${configuredName}" for ${envVarName}`);
         return configuredName;
     }
     return defaultName;
@@ -133,7 +134,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                 runtime.config.defaultSearchEngine
             ) as [SupportedSearchEngine, ...SupportedSearchEngine[]];
 
-            console.error(`Searching for "${query}" using engines: ${resolvedEngines.join(', ')}`);
+            logger.info(`Searching for "${query}" using engines: ${resolvedEngines.join(', ')}`);
 
             const searchResult = await runtime.services.search.execute({
                 query,
@@ -142,7 +143,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                 searchMode
             });
             for (const failure of searchResult.partialFailures) {
-                console.error(`Search failed for engine ${failure.engine}:`, failure.message);
+                logger.warn(`Search failed for engine ${failure.engine}: ${failure.message}`);
             }
 
             return {
@@ -158,7 +159,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                 }]
             };
         } catch (error) {
-            console.error('Search tool execution failed:', error);
+            logger.logFailure('Search tool execution failed', error);
             // 生效模式为 playwright 而配置无效：返回清晰错误，而非外层成功。
             const errorCode = (error as { code?: unknown })?.code;
             const isBrowserUnavailable = errorCode === 'browser_unavailable';
@@ -205,7 +206,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
             },
             async ({url}) => {
                 try {
-                    console.error(`Fetching Linux.do article: ${url}`);
+                    logger.info(`Fetching Linux.do article: ${url}`);
                     const result = await runtime.services.fetchLinuxDoArticle.execute({ url });
 
                     return {
@@ -215,7 +216,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                         }]
                     };
                 } catch (error) {
-                    console.error('Failed to fetch Linux.do article:', error);
+                    logger.logFailure('Failed to fetch Linux.do article', error);
                     return {
                         content: [{
                             type: 'text',
@@ -241,7 +242,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
             },
             async ({url}) => {
                 try {
-                    console.error(`Fetching CSDN article: ${url}`);
+                    logger.info(`Fetching CSDN article: ${url}`);
                     const result = await runtime.services.fetchCsdnArticle.execute({ url });
 
                     return {
@@ -251,7 +252,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                         }]
                     };
                 } catch (error) {
-                    console.error('Failed to fetch CSDN article:', error);
+                    logger.logFailure('Failed to fetch CSDN article', error);
                     return {
                         content: [{
                             type: 'text',
@@ -277,7 +278,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
             },
             async ({url}) => {
                 try {
-                    console.error(`Fetching GitHub README: ${url}`);
+                    logger.info(`Fetching GitHub README: ${url}`);
                     const result = await runtime.services.fetchGithubReadme.execute({ url });
 
                     if (result) {
@@ -297,7 +298,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                         };
                     }
                 } catch (error) {
-                    console.error('Failed to fetch GitHub README:', error);
+                    logger.logFailure('Failed to fetch GitHub README', error);
                     return {
                         content: [{
                             type: 'text',
@@ -327,7 +328,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
             },
             async ({url, maxChars = 30000, readability, includeLinks, renderMode}) => {
                 try {
-                    console.error(`Fetching web content: ${url}`);
+                    logger.info(`Fetching web content: ${url}`);
                     const result = await runtime.services.fetchWeb.execute({ url, maxChars, readability, includeLinks, renderMode });
 
                     return {
@@ -337,7 +338,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                         }]
                     };
                 } catch (error) {
-                    console.error('Failed to fetch web content:', error);
+                    logger.logFailure('Failed to fetch web content', error);
                     return {
                         content: [{
                             type: 'text',
@@ -363,7 +364,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
             },
             async ({url}) => {
                 try {
-                    console.error(`Fetching Juejin article: ${url}`);
+                    logger.info(`Fetching Juejin article: ${url}`);
                     const result = await runtime.services.fetchJuejinArticle.execute({ url });
 
                     return {
@@ -373,7 +374,7 @@ export const setupTools = (server: McpServer, runtime: OpenWebSearchRuntime): vo
                         }]
                     };
                 } catch (error) {
-                    console.error('Failed to fetch Juejin article:', error);
+                    logger.logFailure('Failed to fetch Juejin article', error);
                     return {
                         content: [{
                             type: 'text',

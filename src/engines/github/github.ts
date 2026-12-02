@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { buildAxiosRequestOptions } from '../../utils/httpRequest.js';
+import { logger } from '../../utils/logger.js';
 
 // Avoid the GitHub README API here because anonymous API requests in this
 // environment hit rate limits quickly; raw URLs are more stable for this tool.
@@ -74,7 +75,7 @@ async function fetchReadme(owner: string, repo: string): Promise<string | null> 
         const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/HEAD/${readmeFile}`;
 
         try {
-            console.error(`Fetching README from: ${rawUrl}`);
+            logger.info(`Fetching README from: ${rawUrl}`);
 
             const response = await axios.get(rawUrl, {
                 ...buildAxiosRequestOptions({
@@ -133,7 +134,7 @@ async function fetchReadme(owner: string, repo: string): Promise<string | null> 
  * @returns README content or null if failed
  */
 async function getReadmeFromUrl(githubUrl: string): Promise<string | null> {
-    console.error(`\n--- Processing URL: ${githubUrl} ---`);
+    logger.info(`\n--- Processing URL: ${githubUrl} ---`);
 
     if (!githubUrl?.trim()) {
         console.error('Invalid URL provided');

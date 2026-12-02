@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { getSystemBrowserCandidates } from './utils/browserPaths.js';
+import { type LogLevel, logger, parseLogLevel, shouldLog } from './utils/logger.js';
 
 // src/config.ts
 import ipaddr from 'ipaddr.js';
@@ -32,6 +33,8 @@ export interface AppConfig {
     corsOrigin: string;
     // Server configuration (determined by MODE env var: 'both', 'http', or 'stdio')
     enableHttpServer: boolean;
+    // Logging configuration
+    logLevel?: LogLevel;
 }
 
 function readOptionalEnv(name: string): string | undefined {
@@ -41,6 +44,8 @@ function readOptionalEnv(name: string): string | undefined {
 
 // 用于解析可选 Playwright 客户端包与（本地启动时的）浏览器可执行文件。
 const configRequire = createRequire(import.meta.url);
+
+const parsedLogLevel = parseLogLevel(process.env.LOG_LEVEL);
 
 // Read from environment variables or use defaults
 export const config: AppConfig = {
@@ -70,7 +75,8 @@ export const config: AppConfig = {
     corsOrigin: process.env.CORS_ORIGIN || '*',
     // Server configuration - determined by MODE environment variable
     // Modes: 'both' (default), 'http', 'stdio'
-    enableHttpServer: process.env.MODE ? ['both', 'http'].includes(process.env.MODE) : true
+    enableHttpServer: process.env.MODE ? ['both', 'http'].includes(process.env.MODE) : true,
+    logLevel: parsedLogLevel.level
 };
 
 // Valid search engines list
@@ -78,6 +84,10 @@ const validSearchEngines = ['bing', 'duckduckgo', 'exa', 'brave', 'baidu', 'csdn
 const validSearchModes = ['request', 'auto', 'playwright'];
 const validPlaywrightPackages = ['auto', 'playwright', 'playwright-core'];
 const quietStartupLogs = process.env.OPEN_WEBSEARCH_QUIET_STARTUP === 'true';
+
+if (parsedLogLevel.invalidValue !== undefined) {
+    logger.warn(`Invalid LOG_LEVEL: "${parsedLogLevel.invalidValue}", falling back to "info"`);
+}
 
 // Validate default search engine
 if (!validSearchEngines.includes(config.defaultSearchEngine)) {
@@ -152,7 +162,7 @@ if (config.allowedSearchEngines.length > 0) {
     }
 }
 
-if (!quietStartupLogs) {
+if (!quietStartupLogs && shouldLog('info', config.logLevel)) {
     // Log configuration
     console.error(`🔍 Default search engine: ${config.defaultSearchEngine}`);
     if (config.allowedSearchEngines.length > 0) {
